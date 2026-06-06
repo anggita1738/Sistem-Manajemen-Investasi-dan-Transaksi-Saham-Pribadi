@@ -44,6 +44,11 @@ class InvestmentManagerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             manager.record_transaction("AAPL", "sell", quantity=3, price=120.0)
 
+    def test_default_fee_is_zero(self) -> None:
+        manager = InvestmentManager()
+        tx = manager.record_transaction("BBCA", "buy", quantity=1, price=1000.0)
+        self.assertEqual(tx.fee, 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

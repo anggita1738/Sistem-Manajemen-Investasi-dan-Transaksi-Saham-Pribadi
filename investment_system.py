@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Literal
 
 
@@ -15,7 +15,7 @@ class Transaction:
     quantity: int
     price: float
     fee: float = 0.0
-    timestamp: datetime = field(default_factory=datetime.now)
+    timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     @property
     def total(self) -> float:
@@ -66,7 +66,7 @@ class InvestmentManager:
         else:
             if quantity > current_quantity:
                 raise ValueError("cannot sell more shares than currently owned")
-            average_cost = current_cost / current_quantity if current_quantity else 0.0
+            average_cost = current_cost / current_quantity
             cost_removed = average_cost * quantity
             proceeds = quantity * price - fee
             self.realized_profit_loss += proceeds - cost_removed
@@ -88,7 +88,11 @@ class InvestmentManager:
         return value
 
     def financial_performance(self, market_prices: Dict[str, float]) -> Dict[str, float]:
-        invested_capital = sum(cost for symbol, cost in self._position_costs.items() if self.positions.get(symbol, 0) > 0)
+        invested_capital = sum(
+            self._position_costs.get(symbol, 0.0)
+            for symbol, quantity in self.positions.items()
+            if quantity > 0
+        )
         market_value = self.portfolio_market_value(market_prices)
         unrealized_profit_loss = market_value - invested_capital
         total_profit_loss = self.realized_profit_loss + unrealized_profit_loss
