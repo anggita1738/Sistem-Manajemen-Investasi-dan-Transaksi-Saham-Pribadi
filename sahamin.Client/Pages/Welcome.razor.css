@@ -1,0 +1,39 @@
+.summary-card:nth-child(1) {
+  background-color: var(--accent-strong) !important;
+  color: #fff !important;
+  border-color: var(--accent-strong) !important;
+}
+.summary-card:nth-child(1) .label,
+.summary-card:nth-child(1) span.label {
+  color: #e7efff !important;
+}
+
+.summary-card:nth-child(2) {
+  background-color: var(--success) !important;
+  color: #fff !important;
+  border-color: var(--success) !important;
+}
+.summary-card:nth-child(2) .label,
+.summary-card:nth-child(2) span.label {
+  color: #e6f5ee !important;
+}
+
+.summary-card:nth-child(3) {
+  background-color: var(--warning) !important;
+  color: #fff !important;
+  border-color: var(--warning) !important;
+}
+.summary-card:nth-child(3) .label,
+.summary-card:nth-child(3) span.label {
+  color: #fff4e5 !important;
+}
+
+.summary-card:nth-child(4) {
+  background-color: #6366f1 !important; /* Warna ungu/indigo yang profesional */
+  color: #fff !important;
+  border-color: #6366f1 !important;
+}
+.summary-card:nth-child(4) .label,
+.summary-card:nth-child(4) span.label {
+  color: #e0e7ff !important;
+}

@@ -1,0 +1,118 @@
+@page "/"
+@page "/login"
+@using System.ComponentModel.DataAnnotations
+@inject AuthState AuthState
+@inject NavigationManager Nav
+
+<PageTitle>Login | Sahamin</PageTitle>
+
+<section class="auth-shell">
+    <div class="auth-hero stagger">
+        <h1>Kelola transaksi saham dengan rapi dan cepat.</h1>
+        <p class="muted">
+            Login untuk melihat ringkasan portofolio, nilai jual terbaru, dan histori transaksi.
+        </p>
+        <div class="hero-grid">
+            <div class="hero-card">
+                <span class="hero-label">Realtime Quote</span>
+                <strong>4 emiten utama</strong>
+            </div>
+            <div class="hero-card">
+                <span class="hero-label">Akses Aman</span>
+                <strong>Proteksi lock screen</strong>
+            </div>
+            <div class="hero-card">
+                <span class="hero-label">Ringkas</span>
+                <strong>Hitung kekayaan</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="auth-card">
+        <h2>Masuk</h2>
+        <p class="muted">Gunakan akun yang sudah terdaftar.</p>
+
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="alert alert-error" style="display: flex; align-items: flex-start; gap: 0.5rem;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 0.1rem;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                <span>@errorMessage</span>
+            </div>
+        }
+
+        @if (AuthState.FailedAttempts > 0 && !AuthState.IsLocked)
+        {
+            var remaining = AuthState.MaxFailedAttempts - AuthState.FailedAttempts;
+            <div class="alert alert-warn" style="display: flex; align-items: flex-start; gap: 0.5rem;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 0.1rem;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                <div>
+                    <strong style="display: block; margin-bottom: 0.2rem;">Peringatan Keamanan</strong>
+                    <span style="font-size: 0.95rem; font-weight: normal;">Sisa percobaan: <strong>@remaining</strong> sebelum akun dikunci otomatis.</span>
+                </div>
+            </div>
+        }
+
+        <EditForm Model="model" OnValidSubmit="HandleLogin">
+            <DataAnnotationsValidator />
+            <div class="form-field">
+                <label for="username">Username</label>
+                <InputText id="username" class="input" @bind-Value="model.Username" />
+                <ValidationMessage For="@(() => model.Username)" />
+            </div>
+            <div class="form-field">
+                <label for="password">Password</label>
+                <InputText id="password" type="password" class="input" @bind-Value="model.Password" />
+                <ValidationMessage For="@(() => model.Password)" />
+            </div>
+            <button class="btn btn-primary" type="submit">Login</button>
+        </EditForm>
+
+        <div class="helper-row">
+            <span>Belum punya akun?</span>
+            <NavLink class="link" href="/register">Register</NavLink>
+        </div>
+    </div>
+</section>
+
+@code {
+    private readonly LoginModel model = new();
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        if (AuthState.IsLocked)
+        {
+            Nav.NavigateTo("/lock", true);
+        }
+    }
+
+    private async Task HandleLogin()
+    {
+        errorMessage = null;
+        var response = await AuthState.LoginAsync(model.Username, model.Password);
+        if (response.Success)
+        {
+            Nav.NavigateTo("/welcome");
+            return;
+        }
+
+        if (AuthState.IsLocked)
+        {
+            Nav.NavigateTo("/lock", true);
+            return;
+        }
+
+        errorMessage = response.Message;
+    }
+
+    private sealed class LoginModel
+    {
+        [Required]
+        [MinLength(3)]
+        public string Username { get; set; } = string.Empty;
+
+        [Required]
+        [MinLength(6)]
+        public string Password { get; set; } = string.Empty;
+    }
+}

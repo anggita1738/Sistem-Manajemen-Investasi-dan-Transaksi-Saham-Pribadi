@@ -1,0 +1,526 @@
+@page "/lock"
+@using System.Threading
+@implements IDisposable
+@inject AuthState AuthState
+@inject NavigationManager Nav
+
+<PageTitle>Akses Terbatas | Sahamin Security</PageTitle>
+
+<section class="lock-shell">
+    <div class="lock-card stagger">
+        @if (currentStep == Step.Locked)
+        {
+            <!-- Lock Screen Step -->
+            <div class="lock-icon-container">
+                <div class="lock-icon-pulse"></div>
+                <div class="lock-icon-bg">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+                </div>
+            </div>
+
+            <h1 class="lock-title">Akses Terkunci Sementara</h1>
+            
+            <p class="lock-subtitle">
+                Untuk melindungi portofolio dan data aset Anda, akses ke akun ini dibatasi sementara setelah terdeteksi <strong>@AuthState.FailedAttempts kali</strong> kegagalan login berturut-turut.
+            </p>
+
+            <!-- Countdown Timer Panel -->
+            <div class="timer-box">
+                <span class="timer-label">SISTEM TERKUNCI SELAMA</span>
+                <span class="timer-value">@FormatTime(timeLeftSeconds)</span>
+                <div class="progress-bar-container">
+                    <div class="progress-bar-fill" style="width: @(timeLeftSeconds * 100 / 900)%"></div>
+                </div>
+            </div>
+
+            <!-- Threat metadata -->
+            <div class="security-meta-grid">
+                <div class="meta-item">
+                    <span class="meta-label">ALAMAT IP</span>
+                    <span class="meta-val">182.253.140.23</span>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label">PERANGKAT</span>
+                    <span class="meta-val">Windows 11 (Chrome)</span>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label">STATUS</span>
+                    <span class="meta-val danger-badge">High Risk Block</span>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-primary btn-lock-action" @onclick="GoToVerification">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.35rem;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                    Verifikasi Identitas Anda
+                </button>
+                <button class="btn btn-ghost btn-lock-action" @onclick="GoToLoginDirectly" disabled="@(timeLeftSeconds > 0)">
+                    Kembali ke Login (@FormatTime(timeLeftSeconds))
+                </button>
+            </div>
+        }
+        else if (currentStep == Step.Verification)
+        {
+            <!-- OTP Verification Step -->
+            <div class="lock-icon-container warning">
+                <div class="lock-icon-pulse" style="background: rgba(217, 119, 6, 0.15)"></div>
+                <div class="lock-icon-bg warning">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                        <polyline points="22,6 12,13 2,6"></polyline>
+                    </svg>
+                </div>
+            </div>
+
+            <h1 class="lock-title">Verifikasi Identitas</h1>
+            <p class="lock-subtitle">
+                Kami telah mengirimkan kode verifikasi 6 digit ke email terdaftar Anda (<strong>a***@@sahamin.com</strong>).
+            </p>
+
+            @if (!string.IsNullOrEmpty(otpError))
+            {
+                <div class="alert alert-error" style="text-align: left; margin-bottom: 1.5rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="float: left; margin-right: 0.5rem;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                    @otpError
+                </div>
+            }
+
+            <div class="otp-input-container">
+                <label class="otp-label">MASUKKAN KODE VERIFIKASI (OTP)</label>
+                <input class="input otp-field" type="text" maxlength="6" placeholder="000000" @bind="enteredOtp" @bind:event="oninput" disabled="@isVerifying" />
+                <span class="otp-hint">Untuk demo, gunakan kode: <strong>123456</strong></span>
+            </div>
+
+            <div class="action-buttons">
+                @if (isVerifying)
+                {
+                    <button class="btn btn-primary btn-lock-action" disabled>
+                        <span class="spinner"></span> Memverifikasi Kredensial...
+                    </button>
+                }
+                else
+                {
+                    <button class="btn btn-primary btn-lock-action" @onclick="VerifyOtp">
+                        Konfirmasi & Buka Kunci
+                    </button>
+                    <button class="btn btn-ghost btn-lock-action" @onclick="CancelVerification">
+                        Batal
+                    </button>
+                }
+            </div>
+        }
+        else if (currentStep == Step.Success)
+        {
+            <!-- Success Step -->
+            <div class="lock-icon-container success">
+                <div class="lock-icon-pulse" style="background: rgba(16, 185, 129, 0.15)"></div>
+                <div class="lock-icon-bg success">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                </div>
+            </div>
+
+            <h1 class="lock-title">Identitas Terverifikasi</h1>
+            <p class="lock-subtitle">
+                Otentikasi berhasil! Akun Anda telah dipulihkan dan siap digunakan kembali.
+            </p>
+
+            <div class="success-box">
+                <div class="success-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                </div>
+                <span>Semua pembatasan akses telah dihapus.</span>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-primary btn-lock-action" @onclick="CompleteUnlock">
+                    Masuk ke Halaman Login
+                </button>
+            </div>
+        }
+    </div>
+</section>
+
+<style>
+    /* Premium Styling for Lock Screen */
+    .lock-shell {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 75vh;
+        padding: 1rem;
+    }
+
+    .lock-card {
+        background: #ffffff;
+        border-radius: 28px;
+        padding: 3.5rem 2.5rem;
+        text-align: center;
+        box-shadow: 0 30px 70px rgba(16, 19, 24, 0.08), 0 0 0 1px rgba(16, 19, 24, 0.03);
+        max-width: 500px;
+        width: 100%;
+        border-top: 4px solid var(--danger);
+        transition: all 0.3s ease;
+    }
+
+    .lock-icon-container {
+        position: relative;
+        margin: 0 auto 2rem;
+        width: 88px;
+        height: 88px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .lock-icon-pulse {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        background: rgba(185, 28, 28, 0.15);
+        animation: lock-glow-pulse 2s infinite ease-in-out;
+    }
+
+    .lock-icon-bg {
+        background: #fee2e2;
+        color: var(--danger);
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2;
+        box-shadow: 0 10px 20px rgba(185, 28, 28, 0.1);
+    }
+
+    .lock-icon-container.warning .lock-icon-bg {
+        background: #fef3c7;
+        color: var(--warning);
+        box-shadow: 0 10px 20px rgba(217, 119, 6, 0.1);
+    }
+
+    .lock-icon-container.success .lock-icon-bg {
+        background: #d1fae5;
+        color: var(--success);
+        box-shadow: 0 10px 20px rgba(16, 185, 129, 0.1);
+    }
+
+    .lock-title {
+        font-size: 1.8rem;
+        font-weight: 800;
+        color: var(--ink);
+        letter-spacing: -0.02em;
+        margin-bottom: 0.75rem;
+    }
+
+    .lock-subtitle {
+        color: var(--muted);
+        font-size: 0.95rem;
+        line-height: 1.6;
+        margin-bottom: 2rem;
+    }
+
+    .timer-box {
+        background: #fdfcfb;
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .timer-label {
+        font-size: 0.7rem;
+        font-weight: 800;
+        color: var(--muted);
+        letter-spacing: 0.15em;
+    }
+
+    .timer-value {
+        font-size: 2.2rem;
+        font-weight: 800;
+        color: var(--danger);
+        font-variant-numeric: tabular-nums;
+        font-family: var(--font-display);
+        letter-spacing: 0.05em;
+    }
+
+    .progress-bar-container {
+        width: 100%;
+        height: 6px;
+        background: #f1ede6;
+        border-radius: 99px;
+        overflow: hidden;
+        margin-top: 0.5rem;
+    }
+
+    .progress-bar-fill {
+        height: 100%;
+        background: var(--danger);
+        border-radius: 99px;
+        transition: width 1s linear;
+    }
+
+    .security-meta-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.75rem;
+        margin-bottom: 2.5rem;
+        background: #fdfcfb;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 1rem;
+    }
+
+    .meta-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        text-align: center;
+    }
+
+    .meta-label {
+        font-size: 0.65rem;
+        font-weight: 800;
+        color: var(--muted);
+        letter-spacing: 0.08em;
+    }
+
+    .meta-val {
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: var(--ink);
+    }
+
+    .danger-badge {
+        background: #fee2e2;
+        color: var(--danger);
+        padding: 0.15rem 0.4rem;
+        border-radius: 6px;
+        font-size: 0.7rem;
+        display: inline-block;
+    }
+
+    .action-buttons {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        width: 100%;
+    }
+
+    .btn-lock-action {
+        width: 100%;
+        justify-content: center;
+        padding: 0.95rem;
+        font-size: 0.95rem;
+        border-radius: 14px;
+        font-weight: 700;
+    }
+
+    .otp-input-container {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        align-items: center;
+        margin-bottom: 2rem;
+        width: 100%;
+    }
+
+    .otp-label {
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: var(--muted);
+        letter-spacing: 0.1em;
+    }
+
+    .otp-field {
+        text-align: center;
+        font-size: 1.8rem;
+        letter-spacing: 0.4em;
+        font-weight: 800;
+        padding: 0.8rem;
+        max-width: 260px;
+        border-radius: 16px;
+        border: 2px solid var(--border);
+    }
+
+    .otp-field:focus {
+        border-color: var(--warning);
+        box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.15);
+    }
+
+    .otp-hint {
+        font-size: 0.8rem;
+        color: var(--muted);
+    }
+
+    .success-box {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        background: #e6f5ee;
+        color: var(--success);
+        border: 1px solid #c2ead6;
+        border-radius: 16px;
+        padding: 1.2rem;
+        margin-bottom: 2.5rem;
+        font-weight: 700;
+        font-size: 0.95rem;
+    }
+
+    .success-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* Animation Keyframes */
+    @@keyframes lock-glow-pulse {
+        0% {
+            transform: scale(0.92);
+            opacity: 0.5;
+        }
+        50% {
+            transform: scale(1.15);
+            opacity: 0.8;
+        }
+        100% {
+            transform: scale(0.92);
+            opacity: 0.5;
+        }
+    }
+
+    .spinner {
+        display: inline-block;
+        width: 18px;
+        height: 18px;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-radius: 50%;
+        border-top-color: #fff;
+        animation: spin 0.8s linear infinite;
+        margin-right: 0.5rem;
+    }
+
+    @@keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+</style>
+
+@code {
+    private enum Step
+    {
+        Locked,
+        Verification,
+        Success
+    }
+
+    private Step currentStep = Step.Locked;
+    private int timeLeftSeconds = 900; // 15 Menit
+    private Timer? countdownTimer;
+
+    private string enteredOtp = string.Empty;
+    private string? otpError;
+    private bool isVerifying = false;
+
+    protected override void OnInitialized()
+    {
+        if (!AuthState.IsLocked)
+        {
+            Nav.NavigateTo("/login", true);
+            return;
+        }
+
+        // Mulai hitung mundur
+        countdownTimer = new Timer(OnTimerTick, null, 0, 1000);
+    }
+
+    private void OnTimerTick(object? state)
+    {
+        if (timeLeftSeconds > 0)
+        {
+            timeLeftSeconds--;
+            InvokeAsync(StateHasChanged);
+        }
+        else
+        {
+            countdownTimer?.Dispose();
+        }
+    }
+
+    private string FormatTime(int seconds)
+    {
+        int minutes = seconds / 60;
+        int remainingSeconds = seconds % 60;
+        return $"{minutes:D2}:{remainingSeconds:D2}";
+    }
+
+    private void GoToVerification()
+    {
+        otpError = null;
+        enteredOtp = string.Empty;
+        currentStep = Step.Verification;
+    }
+
+    private void CancelVerification()
+    {
+        currentStep = Step.Locked;
+    }
+
+    private async Task VerifyOtp()
+    {
+        otpError = null;
+        if (string.IsNullOrWhiteSpace(enteredOtp) || enteredOtp.Length < 6)
+        {
+            otpError = "Silakan masukkan 6 digit kode OTP secara lengkap.";
+            return;
+        }
+
+        isVerifying = true;
+        StateHasChanged();
+
+        // Simulasi delay verifikasi agar terasa super aman
+        await Task.Delay(1500);
+
+        if (enteredOtp == "123456")
+        {
+            currentStep = Step.Success;
+        }
+        else
+        {
+            otpError = "Kode OTP tidak valid atau telah kedaluwarsa. Silakan coba kembali.";
+        }
+
+        isVerifying = false;
+        StateHasChanged();
+    }
+
+    private void CompleteUnlock()
+    {
+        AuthState.ResetLock();
+        Nav.NavigateTo("/login", true);
+    }
+
+    private void GoToLoginDirectly()
+    {
+        if (timeLeftSeconds <= 0)
+        {
+            AuthState.ResetLock();
+            Nav.NavigateTo("/login", true);
+        }
+    }
+
+    public void Dispose()
+    {
+        countdownTimer?.Dispose();
+    }
+}

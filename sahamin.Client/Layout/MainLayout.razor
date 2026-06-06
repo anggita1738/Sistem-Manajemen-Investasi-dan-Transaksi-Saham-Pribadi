@@ -1,0 +1,67 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AuthState AuthState
+@inject NavigationManager Nav
+
+<div class="page-shell">
+    <header class="app-header">
+        <div class="brand">
+            <div class="brand-mark"></div>
+            <div class="brand-text">
+                <span class="brand-title">Sahamin</span>
+                <span class="brand-sub">Stock Activity Monitor</span>
+            </div>
+        </div>
+        <nav class="app-nav">
+            @if (AuthState.IsLocked)
+            {
+                <span class="nav-user" style="color: var(--danger); font-weight: 700; display: flex; align-items: center; gap: 0.3rem;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                    Akses Terkunci
+                </span>
+            }
+            else if (!AuthState.IsAuthenticated)
+            {
+                <NavLink class="nav-link" href="/login">Login</NavLink>
+                <NavLink class="nav-link" href="/register">Register</NavLink>
+            }
+            else
+            {
+                <span class="nav-user">Hi, @AuthState.Username</span>
+                <NavLink class="nav-link" href="/welcome">Welcome</NavLink>
+                <button class="btn btn-ghost" @onclick="SignOut">Sign out</button>
+            }
+        </nav>
+    </header>
+
+    <main class="app-main">
+        @Body
+    </main>
+
+    <footer class="app-footer">
+        <span>2026 Sahamin. Equity activity tracker.</span>
+    </footer>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        AuthState.OnChange += HandleChange;
+    }
+
+    private void HandleChange()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void SignOut()
+    {
+        AuthState.SignOut();
+        Nav.NavigateTo("/login", true);
+    }
+
+    public void Dispose()
+    {
+        AuthState.OnChange -= HandleChange;
+    }
+}
